@@ -146,7 +146,8 @@ export default function AdminDashboard() {
                 name: adminName.trim(),
                 username: adminUser.trim(),
                 email: adminEmail.trim(),
-                password: adminPass
+                password: adminPass,
+                is_superuser: true
             });
             alert(`Administrador @${adminUser.trim()} cadastrado com sucesso.`);
             setAdminName('');

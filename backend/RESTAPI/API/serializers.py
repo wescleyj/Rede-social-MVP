@@ -1,8 +1,10 @@
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from .models import *
+from .permissions import can_view, require_view
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(write_only=True, min_length=8, validators=[validate_password])
 
     class Meta:
         model = User
@@ -10,11 +12,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         request = self.context.get('request')
-        if request.user.is_authenticated and request.user.is_superuser:
-            user = User.objects.create_superuser(**validated_data)
-        else:
-            user = User.objects.create_user(**validated_data)
-        return user
+        requested_admin = validated_data.pop('is_superuser', False)
+        # Only an existing admin may create another admin.
+        if requested_admin and request.user.is_authenticated and request.user.is_superuser:
+            return User.objects.create_superuser(**validated_data)
+        return User.objects.create_user(**validated_data)
 
 class UserProfileSerializer(serializers.ModelSerializer):
     followers_count = serializers.IntegerField(read_only=True)
@@ -53,7 +55,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
 class PasswordUpdateSerializer(serializers.ModelSerializer):
     current_password = serializers.CharField(required=True, write_only=True)
-    new_password = serializers.CharField(required=True, write_only=True)
+    new_password = serializers.CharField(required=True, write_only=True, validators=[validate_password])
     username= serializers.CharField(required=False, read_only=True)
 
     class Meta:
@@ -172,10 +174,16 @@ class ReportSerializer(serializers.ModelSerializer):
                 'reported_type': f"Invalid type. Must be one of: {', '.join(model_mapping.keys())}"
             })
         ModelClass = model_mapping[reported_type]
-        if not ModelClass.objects.filter(id=reported_id).exists():
+        target = ModelClass.objects.filter(id=reported_id).first()
+        if target is None:
             raise serializers.ValidationError({
                 'reported_id': f"Target {reported_type} with ID '{reported_id}' does not exist."
             })
+        request = self.context.get('request')
+        if request and reported_type != 'user':
+            require_view(request.user, target.author)
+            if reported_type == 'comment':
+                require_view(request.user, target.post.author)
         return attrs
 
     def get_obj_instance(self, obj):
@@ -187,6 +195,9 @@ class ReportSerializer(serializers.ModelSerializer):
         ModelClass, SerializerClass = mapping[obj.reported_type]
         try:
             instance = ModelClass.objects.get(id=obj.reported_id)
+            request = self.context.get('request')
+            if request and obj.reported_type != 'user' and not can_view(request.user, instance.author):
+                return None
             return SerializerClass(instance, context=self.context).data
         except ModelClass.DoesNotExist:
             return None

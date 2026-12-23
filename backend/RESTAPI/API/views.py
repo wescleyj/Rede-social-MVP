@@ -7,6 +7,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db.models import Q
 from .serializers import *
+from .permissions import require_view
 
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
@@ -223,6 +224,7 @@ class CommentCreateView(generics.CreateAPIView):
         if serializer.is_valid():
             post_id = request.data.get('post_id')
             post_instance = get_object_or_404(Post, pk=post_id)
+            require_view(request.user, post_instance.author)
             serializer.save(author=self.request.user, post=post_instance)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -244,6 +246,7 @@ class CommentDetailView(generics.RetrieveAPIView):
     def get_object(self, *args, **kwargs):
         pk = self.kwargs.get('pk')
         comment = get_object_or_404(Comment, id=pk)
+        require_view(self.request.user, comment.post.author)
         is_following = self.request.user.following.filter(username=comment.author.username).exists()
         if self.request.user.is_superuser or is_following or self.request.user.username == comment.author.username:
             return comment
@@ -258,6 +261,8 @@ class LikeToggleView(APIView):
             obj = get_object_or_404(Post, pk=pk)
         elif '/comments/like/' in path:
             obj = get_object_or_404(Comment, pk=pk)
+            require_view(request.user, obj.post.author)
+        require_view(request.user, obj.author)
         if obj.likes.filter(id=request.user.id).exists():
             obj.likes.remove(request.user)
             return Response({"Success": "Unliked post."}, status=status.HTTP_200_OK)
@@ -273,6 +278,7 @@ class RepostToggleView(APIView):
         post = get_object_or_404(Post, pk=pk)
         if post.author == request.user:
             return Response({"Error": "You cannot repost your own post."}, status=status.HTTP_400_BAD_REQUEST)
+        require_view(request.user, post.author)
             
         if post.reposts.filter(id=request.user.id).exists():
             post.reposts.remove(request.user)
@@ -316,7 +322,8 @@ class FeedPostListView(generics.ListAPIView):
             posts = Post.objects.filter(Q(author__is_private=False)).order_by('-created_at').distinct()
         else:
             following_users = me.following.all()
-            posts = Post.objects.filter(Q(author__in=following_users) | Q(reposts__in=following_users)).order_by('-created_at').distinct()
+            visible = Q(author__is_private=False) | Q(author__in=following_users) | Q(author=me)
+            posts = Post.objects.filter(Q(author__in=following_users) | Q(reposts__in=following_users)).filter(visible).order_by('-created_at').distinct()
         return posts
 
 class PostCommentsView(generics.ListAPIView):
@@ -364,7 +371,7 @@ class CreateReportView(generics.CreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
-        serializer = ReportSerializer(data=request.data)
+        serializer = ReportSerializer(data=request.data, context=self.get_serializer_context())
         if serializer.is_valid():
             serializer.save(author=self.request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -372,14 +379,12 @@ class CreateReportView(generics.CreateAPIView):
 
 class ReportListView(generics.RetrieveAPIView):
     serializer_class = ReportSerializer
-    pagination_class = PageNumberPagination
-    page_size = 5
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self, *args, **kwargs):
-        pk = self.kwargs['pk']
-        reports = Report.objects.filter(id=pk).order_by('-created_at')
-        return reports
+        if self.request.user.is_superuser:
+            return Report.objects.all()
+        return Report.objects.filter(author=self.request.user)
 
 class FeedReportListView(generics.ListAPIView):
     serializer_class = ReportSerializer
