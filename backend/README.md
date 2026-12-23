@@ -306,3 +306,5 @@ para rodar: `python manage.py runserver`
 *	**Retorno Esperado:** `200 OK` or `404 Not Found`
      * `Success: Closed report.` (string)
      * `Success: Opened report.` (string)
+
+> **Configuração de segurança:** por padrão o servidor roda sem `DEBUG`, aceita só `localhost` e gera uma chave temporária. Para desenvolvimento ou produção, defina `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=1` (só local), `DJANGO_ALLOWED_HOSTS` e `DJANGO_CORS_ORIGINS`. Dependências: `pip install -r backend/requirements.txt`.

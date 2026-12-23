@@ -204,3 +204,5 @@ A interface foi projetada com layout responsivo fluido adaptado para três faixa
 ## 📄 Licença
 
 Projeto desenvolvido para fins educacionais e de demonstração prática de arquitetura Full Stack com Django e React.
+
+> **Configuração de segurança:** por padrão o servidor roda sem `DEBUG`, aceita só `localhost` e gera uma chave temporária. Para desenvolvimento ou produção, defina `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=1` (só local), `DJANGO_ALLOWED_HOSTS` e `DJANGO_CORS_ORIGINS`. Dependências: `pip install -r backend/requirements.txt`.
