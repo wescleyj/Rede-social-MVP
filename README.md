@@ -206,3 +206,9 @@ A interface foi projetada com layout responsivo fluido adaptado para três faixa
 Projeto desenvolvido para fins educacionais e de demonstração prática de arquitetura Full Stack com Django e React.
 
 > **Configuração de segurança:** por padrão o servidor roda sem `DEBUG`, aceita só `localhost` e gera uma chave temporária. Para desenvolvimento ou produção, defina `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=1` (só local), `DJANGO_ALLOWED_HOSTS` e `DJANGO_CORS_ORIGINS`. Dependências: `pip install -r backend/requirements.txt`.
+
+## 👤 Autor
+
+Wescley Júnior — [wescley.dev](https://wescley.dev)
+
+Artigo sobre uma falha encontrada e corrigida neste projeto: [Mass Assignment em Django REST](https://wescley.dev/blog/qualquer-um-podia-se-cadastrar-como-admin-um-bug-de-mass-assignment-em-django-rest).
